@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+ <meta charset="utf-8">
+ <title>Vue-js | Django | Crud App</title>
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <meta name="description" content="A simple crud app made with the vue js and django">
+<meta name="keywords" content="vuejs, django, crudapp, restapi">
+<!-- bootstap -->
+ <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+ <!-- boostrap css -->
+
+<style>
+      /* Always set the map height explicitly to define the size of the div
+       * element that contains the map. */
+      #map {
+        height: 40%;
+        width: 60%;
+        margin: 0 auto 0 auto;
+      }
+      /* Optional: Makes the sample page fill the window. */
+      html, body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+    </style>
+
+</head>
+<body>
+
+
+<div id="map"></div>
+    <script>
+      function initMap() {
+        var myLatlng = {lat: 4.624335, lng: -74.063644};
+
+        var map = new google.maps.Map(document.getElementById('map'), {
+          zoom: 13,
+          center: myLatlng
+        });
+
+        var marker;
+
+        google.maps.event.addListener(map, "click", function (event) {
+            var latitude = event.latLng.lat();
+            var longitude = event.latLng.lng();
+            document.getElementById('latitude').value=latitude;
+            document.getElementById('longitude').value=longitude;
+            console.log( latitude + ', ' + longitude );
+
+        if (marker && marker.setMap) {
+            marker.setMap(null);
+          }
+        marker = new google.maps.Marker({
+                position: event.latLng,
+                map: map
+            });
+            map.panTo(event.latLng);
+        }); //end addListener
+
+      }
+    function readCookie(name) {
+        var nameEQ = name + "=";
+        var ca = document.cookie.split(';');
+        for(var i=0;i < ca.length;i++) {
+            var c = ca[i];
+            while (c.charAt(0)==' ') c = c.substring(1,c.length);
+            if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length,c.length);
+        }
+        return null;
+    }
+
+    </script>
+    <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAUMBJHaYWaqNw2n6q-NpDJswZY7FVXLa8&callback=initMap">
+    </script>
+
+
+    <div id="starting">
+      <div class="container">
+
+        <form>
+          <div class="form-group row">
+            <label for="latitude" class="col-sm-2 col-form-label">Latitud:</label>
+            <div class="col-sm-10">
+              <input type="text" readonly class="form-control-plaintext" id="latitude">
+            </div>
+          </div>
+          <div class="form-group row">
+            <label for="longitude" class="col-sm-2 col-form-label">Longitud:</label>
+            <div class="col-sm-10">
+              <input type="text" readonly class="form-control-plaintext" id="longitude">
+            </div>
+          </div>
+          <input type="text" class="form-control" placeholder="Radio en metros" v-model="newCalc.radius">
+          <button class="btn btn-success" v-on:click="addResult()">Encontrar mínimo</button>
+        </form>
+
+        <div class="row">
+          <h1>Lista de resultados
+          </h1>
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Fecha/Hora</th>
+                <th scope="col">Latitud</th>
+                <th scope="col">Longitud</th>
+                <th scope="col">Radio(m)</th>
+                <th scope="col">Índice mínimo(m)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="result in results.results">
+                <th scope="row">${result.autoId}</th>
+                <td>${result.dateTime}</td>
+                <td>${result.latitude}</td>
+                <td>${result.longitude}</td>
+                <td>${result.radius}</td>
+                <td>${result.minimum}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="loading" v-if="loading===true">Loading&#8230;</div>
+    </div>
+
+
+
+    <!-- bootrtap js files -->
+ <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js" integrity="sha384-KJ3o2DKtIkvYIK3UENzmM7KCkRr/rE9/Qpg6aAZGJwFDMVNA/GpGFF93hXpG5KkN" crossorigin="anonymous"></script>
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+ <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
+ 
+ <!-- vue.js files -->
+ <script src="https://cdn.jsdelivr.net/npm/vue@2.5.13/dist/vue.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/vue-resource@1.3.5"></script>
+
+<script type="text/javascript">
+ new Vue({
+   el: '#starting',
+   delimiters: ['${', '}'],
+   data: {
+   results: [],
+   loading: false,
+   currentArticle: {},
+   message: null,
+   newCalc: { 'latitude':null, 'longitude':null, 'radius':null },
+ },
+mounted: function() {
+ this.getResults();
+},
+methods: {
+     getResults: function() {
+      this.loading = true;
+      this.$http.get('/rest/result/')
+          .then((response) => {
+            this.results = response.data;
+            this.loading = false;
+          })
+          .catch((err) => {
+           this.loading = false;
+           console.log(err);
+          })
+     },
+     addResult: function() {
+      this.loading = true;
+      this.newCalc.latitude = document.getElementById('latitude').value;
+      if(this.newCalc.latitude)
+          this.newCalc.latitude = this.newCalc.latitude.substring(0,8);
+      this.newCalc.longitude = document.getElementById('longitude').value;
+      if(this.newCalc.longitude)
+          this.newCalc.longitude = this.newCalc.longitude.substring(0,8);
+      tmpResult = {result:this.newCalc}
+      this.$http.post('/rest/result/',tmpResult, {headers:{"X-CSRFToken":readCookie('csrftoken')}})
+          .then((response) => {
+              console.log(response);
+            this.loading = false;
+            this.getResults();
+          })
+          .catch((err) => {
+            this.loading = false;
+            console.log(err);
+          })
+     }
+  }
+});
+ </script>
+
+
+
+
+
+
+</body>
+</html>
